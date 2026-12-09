@@ -57,7 +57,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Verify FFmpeg NVENC & hardware detector inside image
-        run: >
-          docker run --rm --platform linux/amd64 --entrypoint sh
-          ghcr.io/${{ github.repository }}@${{ steps.build.outputs.digest }}
-          -c "ffmpeg -hide_banner -encoders | grep -E 'h264_nvenc|hevc_nvenc' && python -m cutroom.hardware"
+        run: |
+          IMAGE=$(echo "ghcr.io/${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          docker run --rm --platform linux/amd64 --entrypoint sh \
+            "${IMAGE}@${{ steps.build.outputs.digest }}" \
+            -c "ffmpeg -hide_banner -encoders | grep -E 'h264_nvenc|hevc_nvenc' && python -m cutroom.hardware"
