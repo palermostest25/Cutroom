@@ -1,28 +1,30 @@
-# Super-simple Docker Compose with NVIDIA GPU acceleration (tested for Quadro T1000 NVENC/CUDA)
-# Requires NVIDIA Container Toolkit on the Docker host.
+# Single-container Docker Compose with NVIDIA GPU acceleration (Quadro T1000 / NVENC)
+# No .env file needed — edit CUTROOM_PASSWORD and volume paths directly below.
 services:
   cutroom:
+    image: ghcr.io/palermostest25/cutroom:latest
     build: .
     container_name: cutroom
+    init: true
     restart: unless-stopped
     ports:
       - "8780:8780"
-    volumes:
-      - ./media:/media
-      - ./exports:/exports
-      - ./state:/state
     environment:
-      CUTROOM_ENCODER: nvenc
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
-      # Optional AI Director keys (or add them inside Settings in the web UI):
-      # GEMINI_API_KEY: ""
-      # OPENROUTER_API_KEY: ""
-      # OPENAI_API_KEY: ""
+      CUTROOM_PASSWORD: "change-me"
+      CUTROOM_ENCODER: "nvenc"
+      CUTROOM_MEDIA_DIR: "/media"
+      CUTROOM_EXPORTS_DIR: "/exports"
+      CUTROOM_STATE_DIR: "/state"
+      NVIDIA_VISIBLE_DEVICES: "all"
+      NVIDIA_DRIVER_CAPABILITIES: "compute,video,utility"
     deploy:
       resources:
         reservations:
           devices:
             - driver: nvidia
-              count: 1
-              capabilities: [gpu, video]
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - ./media:/media
+      - ./exports:/exports
+      - ./state:/state

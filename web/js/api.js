@@ -5,6 +5,10 @@ async function req(url, options = {}) {
     headers: options.body instanceof FormData ? undefined : { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
   });
+  if (res.status === 401 && window.location.pathname !== "/login") {
+    window.location.href = "/login";
+    throw new Error("Authentication required");
+  }
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
@@ -17,6 +21,7 @@ async function req(url, options = {}) {
 }
 
 export const api = {
+  logout: () => req("/api/logout", { method: "POST" }),
   getSystem: () => req("/api/system"),
   getSettings: () => req("/api/settings"),
   patchSettings: (body) => req("/api/settings", { method: "PATCH", body: JSON.stringify(body) }),

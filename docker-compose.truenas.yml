@@ -1,0 +1,48 @@
+# Cutroom on TrueNAS SCALE (24.10+): Apps → Discover Apps → ⋮ → Install via YAML
+# Single container, no .env file — every setting is right here.
+# Open http://<truenas-ip>:8780
+#
+# Before deploying:
+#   1. Create or pick your footage/exports/state folders (replace "tank" with your pool):
+#        /mnt/tank/footage               (your existing raw footage folder — mounted read/write at /media)
+#        /mnt/tank/apps/cutroom/exports  (rendered MP4 / FCPXML / SRT outputs)
+#        /mnt/tank/apps/cutroom/state    (projects, thumbnails, settings)
+#      Give the "apps" user (UID 568) access in Datasets → Edit Permissions.
+#   2. Change CUTROOM_PASSWORD below before deploying.
+#   3. NVIDIA T1000 GPU: Apps → Configuration → Settings → enable "Install NVIDIA Drivers".
+#      Running CPU-only? Just delete the "deploy:" block below.
+services:
+  cutroom:
+    image: ghcr.io/palermostest25/cutroom:latest
+    container_name: cutroom
+    init: true
+    restart: unless-stopped
+    user: "568:568"
+    ports:
+      - "8780:8780"
+    environment:
+      # WebUI sign-in password (leave empty only on a trusted LAN)
+      CUTROOM_PASSWORD: "change-me"
+      # Auto-detects NVIDIA T1000 NVENC when GPU is passed in, or falls back to CPU
+      CUTROOM_ENCODER: "auto"
+      # Default folder shown when you click "Browse Local Disk" in Cutroom
+      CUTROOM_MEDIA_DIR: "/media"
+      CUTROOM_EXPORTS_DIR: "/exports"
+      CUTROOM_STATE_DIR: "/state"
+      # Optional AI Director keys (can also be entered in Settings inside the UI)
+      # GEMINI_API_KEY: ""
+      # OPENROUTER_API_KEY: ""
+      # OPENAI_API_KEY: ""
+      NVIDIA_VISIBLE_DEVICES: "all"
+      NVIDIA_DRIVER_CAPABILITIES: "compute,video,utility"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - /mnt/tank/footage:/media
+      - /mnt/tank/apps/cutroom/exports:/exports
+      - /mnt/tank/apps/cutroom/state:/state

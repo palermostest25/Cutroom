@@ -167,3 +167,10 @@ def encoder_args_for(
     crf = {"draft": "24", "standard": "19", "high": "16"}.get(quality, "19")
     preset = {"draft": "veryfast", "standard": "fast", "high": "medium"}.get(quality, "fast")
     return "libx264", ["-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p"], []
+
+
+if __name__ == "__main__":
+    import json
+
+    print(json.dumps(detect_gpu_capabilities(), indent=2))
+

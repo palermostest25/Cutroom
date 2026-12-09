@@ -62,40 +62,56 @@ Then double-click **`Start Cutroom.bat`**.
 
 ---
 
-## Super-Simple Docker Compose
+## Super-Simple Docker & TrueNAS SCALE Deployment
 
-### 1. Standard (CPU)
-```bash
-docker compose up -d --build
-```
-Open **`http://<your-server>:8780`**.
+Single container, no `.env` file, no sidecar databases — just map your footage directory, set `CUTROOM_PASSWORD`, and go. Pre-built multi-arch images are published automatically to **`ghcr.io/palermostest25/cutroom:latest`**.
+
+### TrueNAS SCALE (24.10+ · NVIDIA T1000 GPU Ready)
+In TrueNAS: **Apps → Discover Apps → ⋮ → Install via YAML**, paste [`docker-compose.truenas.yml`](docker-compose.truenas.yml):
 
 ```yaml
 services:
   cutroom:
-    build: .
+    image: ghcr.io/palermostest25/cutroom:latest
     container_name: cutroom
+    init: true
     restart: unless-stopped
+    user: "568:568"
     ports:
       - "8780:8780"
-    volumes:
-      - ./media:/media
-      - ./exports:/exports
-      - ./state:/state
     environment:
-      CUTROOM_ENCODER: auto
+      CUTROOM_PASSWORD: "change-me"
+      CUTROOM_ENCODER: "auto"
+      CUTROOM_MEDIA_DIR: "/media"
+      CUTROOM_EXPORTS_DIR: "/exports"
+      CUTROOM_STATE_DIR: "/state"
+      NVIDIA_VISIBLE_DEVICES: "all"
+      NVIDIA_DRIVER_CAPABILITIES: "compute,video,utility"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    volumes:
+      - /mnt/tank/footage:/media
+      - /mnt/tank/apps/cutroom/exports:/exports
+      - /mnt/tank/apps/cutroom/state:/state
 ```
 
-### 2. NVIDIA GPU (Quadro T1000 / NVENC in Docker)
-Make sure the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) is installed on your Docker host (TrueNAS / Ubuntu / Arcane / Portainer), then run:
+* Open **`http://<truenas-ip>:8780`** and sign in with `CUTROOM_PASSWORD`.
+* Click **Media → Browse Local Disk** to import directly from `/mnt/tank/footage` (zero-copy, no duplicate uploads!).
+* **NVIDIA T1000:** Enable **Apps → Configuration → Settings → Install NVIDIA Drivers**; Cutroom automatically probes `h264_nvenc` / `hevc_nvenc` + CUDA decode and shows **`GPU · NVIDIA T1000`** in the top bar. Running CPU-only? Just delete the `deploy:` block.
 
+### Standard Docker Compose (Linux / macOS / Arcane / Portainer)
 ```bash
-docker compose -f docker-compose.nvidia.yml up -d --build
+# CPU / Auto GPU
+docker compose up -d
+
+# Dedicated NVIDIA GPU Compose
+docker compose -f docker-compose.nvidia.yml up -d
 ```
-
-`docker-compose.nvidia.yml` passes `NVIDIA_DRIVER_CAPABILITIES=compute,video,utility` and reserves the GPU with `[gpu, video]` capabilities so Cutroom's hardware detector automatically probes your **NVIDIA T1000** (`h264_nvenc` / `hevc_nvenc` + CUDA hardware decode) and shows **`GPU · NVIDIA T1000`** in the top bar.
-
-If a specific clip uses a codec the GPU can't hardware-decode, Cutroom falls back to CPU automatically for that clip without failing the export.
 
 ---
 
@@ -146,7 +162,9 @@ On first launch (or anytime via **TRADES Demo** in the top bar), Cutroom synthes
 | --- | --- | --- |
 | `CUTROOM_HOST` | `127.0.0.1` | Bind host (`0.0.0.0` in Docker) |
 | `CUTROOM_PORT` | `8780` | HTTP port |
+| `CUTROOM_PASSWORD` | *(empty)* | Optional WebUI sign-in password (signed 30-day HttpOnly session cookie) |
 | `CUTROOM_ENCODER` | `auto` | `auto`, `videotoolbox`, `nvenc`, or `cpu` |
+| `CUTROOM_MEDIA_DIR` | `~` (`/media` in Docker) | Mapped footage folder opened by **Browse Local Disk** |
 | `CUTROOM_STATE_DIR` | `./state` | Projects, thumbnails, uploads, settings |
 | `CUTROOM_EXPORTS_DIR` | `./exports` | Rendered MP4/MOV, SRT, FCPXML, EDL |
 | `GEMINI_API_KEY` | *(optional)* | Google Gemini API key for AI Director |

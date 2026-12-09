@@ -129,3 +129,46 @@ def test_fastapi_endpoints(tmp_path: Path, monkeypatch):
     r_undo = client.post(f"/api/projects/{pid}/revisions/0/restore")
     assert r_undo.status_code == 200
     assert r_undo.json()["project"]["settings"]["aspect_ratio"] == "9:16"
+
+
+def test_password_auth_and_mapped_media_dir(tmp_path: Path, monkeypatch):
+    media_dir = tmp_path / "footage"
+    media_dir.mkdir()
+    (media_dir / "HouseA_Clip.mp4").write_bytes(b"fake")
+
+    monkeypatch.setattr(server, "storage", StudioStorage(state_dir=tmp_path / "st", exports_dir=tmp_path / "ex"))
+    monkeypatch.setenv("CUTROOM_PASSWORD", "trades-secret-42")
+    monkeypatch.setenv("CUTROOM_MEDIA_DIR", str(media_dir))
+    server._login_failures.clear()
+
+    client = TestClient(server.app)
+
+    # Health stays open for Docker/TrueNAS healthcheck
+    assert client.get("/api/health").status_code == 200
+
+    # Unauthenticated root redirects to /login; API returns 401
+    r_root = client.get("/", follow_redirects=False)
+    assert r_root.status_code == 302
+    assert r_root.headers["location"] == "/login"
+    assert client.get("/api/system").status_code == 401
+    assert client.get("/login").status_code == 200
+
+    # Wrong password rejected
+    assert client.post("/api/login", json={"password": "wrong"}).status_code == 401
+
+    # Right password sets HttpOnly session cookie and unlocks API + mapped /media browser
+    r_ok = client.post("/api/login", json={"password": "trades-secret-42"})
+    assert r_ok.status_code == 200
+    r_sys = client.get("/api/system")
+    assert r_sys.status_code == 200
+    assert r_sys.json()["auth_enabled"] is True
+
+    r_fs = client.get("/api/fs/browse")
+    assert r_fs.status_code == 200
+    assert r_fs.json()["current"] == str(media_dir)
+    assert any(e["name"] == "HouseA_Clip.mp4" for e in r_fs.json()["entries"])
+
+    # Logout clears session
+    assert client.post("/api/logout").status_code == 200
+    assert client.get("/api/system").status_code == 401
+

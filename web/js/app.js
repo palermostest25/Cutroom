@@ -67,6 +67,10 @@ function renderTopBar() {
   document.getElementById("btnRedo").disabled = revIdx < 0 || revIdx >= revs.length - 1;
   document.getElementById("revLabel").textContent = revs[revIdx] ? `v${revs[revIdx].version}` : "v0";
 
+  // Sign Out button visibility when CUTROOM_PASSWORD is set
+  const logoutBtn = document.getElementById("btnLogout");
+  if (logoutBtn) logoutBtn.style.display = state.system?.auth_enabled ? "inline-flex" : "none";
+
   // Left/Right tab active pills
   document.querySelectorAll("#leftTabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.leftTab));
   document.querySelectorAll("#rightTabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === state.rightTab));
@@ -365,6 +369,10 @@ function bindEvents() {
   document.getElementById("btnSettings")?.addEventListener("click", openSettingsModal);
   document.getElementById("btnSaveSettings")?.addEventListener("click", saveSettingsFromModal);
   document.getElementById("btnExport")?.addEventListener("click", openExportModal);
+  document.getElementById("btnLogout")?.addEventListener("click", async () => {
+    try { await api.logout(); } catch (_) {}
+    window.location.href = "/login";
+  });
   document.getElementById("btnStartExport")?.addEventListener("click", triggerExportRender);
   document.getElementById("btnImportSelectedFs")?.addEventListener("click", importSelectedFsFiles);
   document.getElementById("btnShortcuts")?.addEventListener("click", () =>

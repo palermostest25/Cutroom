@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import hmac
 import mimetypes
 import os
 from pathlib import Path
@@ -17,12 +18,13 @@ import re
 import secrets
 import shutil
 import threading
+import time
 from typing import Any
 import webbrowser
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -54,6 +56,55 @@ storage = StudioStorage()
 executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="cutroom-worker")
 _export_lock = threading.Lock()
 _active_exports: dict[str, ExportRecord] = {}
+_login_failures: dict[str, list[float]] = {}
+_auth_lock = threading.Lock()
+
+SESSION_COOKIE = "cutroom_session"
+SESSION_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
+
+
+def _configured_password() -> str:
+    return os.environ.get("CUTROOM_PASSWORD", "").strip()
+
+
+def _session_secret() -> bytes:
+    key_file = storage.state_dir / "session.key"
+    if not key_file.exists():
+        key_file.write_text(secrets.token_hex(32), encoding="utf-8")
+    raw_key = key_file.read_text(encoding="utf-8").strip()
+    # Mix the active password into the signing key so changing CUTROOM_PASSWORD signs everyone out
+    return hashlib.sha256(f"{raw_key}:{_configured_password()}".encode("utf-8")).digest()
+
+
+def _make_session_token() -> str:
+    exp = int(time.time()) + SESSION_MAX_AGE
+    payload = f"cutroom:{exp}"
+    sig = hmac.new(_session_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{exp}.{sig}"
+
+
+def _verify_session_token(token: str | None) -> bool:
+    if not token or "." not in token:
+        return False
+    exp_s, sig = token.split(".", 1)
+    try:
+        exp = int(exp_s)
+    except ValueError:
+        return False
+    if exp < int(time.time()):
+        return False
+    expected = hmac.new(_session_secret(), f"cutroom:{exp}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(sig, expected)
+
+
+def _default_media_dir() -> Path:
+    env_dir = os.environ.get("CUTROOM_MEDIA_DIR", "").strip()
+    if env_dir:
+        p = Path(env_dir).expanduser()
+        if p.exists() and p.is_dir():
+            return p
+    return Path.home()
+
 
 app = FastAPI(title="Cutroom Studio API", version=__version__)
 app.add_middleware(
@@ -62,6 +113,80 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def password_auth_middleware(request: Request, call_next):
+    pw = _configured_password()
+    if not pw:
+        return await call_next(request)
+
+    path = request.url.path
+    # Always keep healthcheck, login endpoints, and stylesheets open
+    if path in ("/api/health", "/login", "/api/login", "/api/logout") or path.startswith("/css/"):
+        return await call_next(request)
+
+    token = request.cookies.get(SESSION_COOKIE)
+    if _verify_session_token(token):
+        return await call_next(request)
+
+    if path.startswith("/api/"):
+        return JSONResponse({"detail": "Authentication required"}, status_code=401)
+    return RedirectResponse(url="/login", status_code=302)
+
+
+class LoginBody(BaseModel):
+    password: str
+
+
+@app.get("/login", response_class=HTMLResponse)
+def serve_login() -> Response:
+    if not _configured_password():
+        return RedirectResponse(url="/", status_code=302)
+    login_path = WEB_DIR / "login.html"
+    if not login_path.exists():
+        return HTMLResponse("<h1>Login UI missing</h1>", status_code=500)
+    return FileResponse(str(login_path), media_type="text/html")
+
+
+@app.post("/api/login")
+def api_login(body: LoginBody, request: Request) -> Response:
+    expected = _configured_password()
+    if not expected:
+        return JSONResponse({"ok": True})
+
+    ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    with _auth_lock:
+        recent = [ts for ts in _login_failures.get(ip, []) if now - ts < 60.0]
+        if len(recent) >= 5:
+            _login_failures[ip] = recent
+            raise HTTPException(status_code=429, detail="Too many failed attempts. Wait 60 seconds and try again.")
+
+        if not hmac.compare_digest(body.password.strip(), expected):
+            recent.append(now)
+            _login_failures[ip] = recent
+            raise HTTPException(status_code=401, detail="Incorrect studio password.")
+
+        _login_failures.pop(ip, None)
+
+    resp = JSONResponse({"ok": True})
+    resp.set_cookie(
+        key=SESSION_COOKIE,
+        value=_make_session_token(),
+        max_age=SESSION_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+    return resp
+
+
+@app.post("/api/logout")
+def api_logout() -> Response:
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(key=SESSION_COOKIE, path="/")
+    return resp
 
 
 # ── Request Schemas ─────────────────────────────────────────────────────────
@@ -252,8 +377,10 @@ def system_info() -> dict[str, Any]:
         "providers": detect_providers(app_settings),
         "transcription_backends": detect_transcription_backends(app_settings),
         "looks": list_looks(),
+        "media_dir": str(_default_media_dir()),
         "state_dir": str(storage.state_dir),
         "exports_dir": str(storage.exports_dir),
+        "auth_enabled": bool(_configured_password()),
         "server_mode": os.environ.get("CUTROOM_SERVER_MODE", "").lower() in ("1", "true", "yes"),
     }
 
@@ -277,10 +404,11 @@ def patch_settings(body: SettingsPatchBody) -> dict[str, Any]:
 
 @app.get("/api/fs/browse")
 def browse_local_fs(path: str = "") -> dict[str, Any]:
-    """Browse local folders for zero-copy media import."""
-    target = Path(path).expanduser() if path else Path.home()
+    """Browse mapped footage directory (CUTROOM_MEDIA_DIR) or local folders for zero-copy media import."""
+    default_dir = _default_media_dir()
+    target = Path(path).expanduser() if path else default_dir
     if not target.exists() or not target.is_dir():
-        target = Path.home()
+        target = default_dir
     entries: list[dict[str, Any]] = []
     media_exts = VIDEO_EXTS | AUDIO_EXTS
     try:

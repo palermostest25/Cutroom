@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign In — Cutroom Studio</title>
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <style>
+    body {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 50% 30%, rgba(224, 83, 60, 0.08) 0%, transparent 55%),
+        var(--bg-canvas);
+    }
+    .login-card {
+      width: min(380px, 100%);
+      background: var(--bg-panel);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-popover);
+      padding: 26px 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .login-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .login-sub {
+      margin: 4px 0 0;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .login-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .login-error {
+      display: none;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(217, 75, 75, 0.14);
+      border: 1px solid rgba(217, 75, 75, 0.4);
+      color: #f4a4a4;
+      font-size: 12px;
+    }
+    .login-error.visible {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <main class="login-card">
+    <div>
+      <div class="login-head">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+            <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+            <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+            <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+          </svg>
+        </div>
+        <h1 class="brand-title" style="font-size:17px;">Cutroom</h1>
+      </div>
+      <p class="login-sub">Enter your studio password to access your footage and GPU encoder.</p>
+    </div>
+
+    <div class="login-error" id="loginError" role="alert"></div>
+
+    <form class="login-form" id="loginForm">
+      <div class="field-row" style="margin:0;">
+        <label class="inspector-label" for="passwordInput">Studio Password</label>
+        <input class="form-input" id="passwordInput" type="password" autocomplete="current-password" required autofocus placeholder="••••••••" style="height:36px;font-size:14px;" />
+      </div>
+      <button class="btn btn--primary" id="btnLogin" type="submit" style="height:36px;width:100%;font-size:13px;">
+        Sign In
+      </button>
+    </form>
+  </main>
+
+  <script>
+    const savedTheme = localStorage.getItem("cutroom-theme");
+    if (savedTheme === "light" || savedTheme === "dark") {
+      document.documentElement.dataset.theme = savedTheme;
+    }
+    const form = document.getElementById("loginForm");
+    const errEl = document.getElementById("loginError");
+    const btn = document.getElementById("btnLogin");
+    const pw = document.getElementById("passwordInput");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errEl.classList.remove("visible");
+      btn.disabled = true;
+      btn.textContent = "Signing in…";
+      try {
+        const res = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: pw.value }),
+        });
+        if (res.ok) {
+          window.location.href = "/";
+          return;
+        }
+        const data = await res.json().catch(() => ({}));
+        errEl.textContent = data.detail || "Incorrect password.";
+        errEl.classList.add("visible");
+        pw.select();
+      } catch (err) {
+        errEl.textContent = "Could not reach Cutroom server.";
+        errEl.classList.add("visible");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In";
+      }
+    });
+  </script>
+</body>
+</html>
