@@ -1,0 +1,18 @@
+services:
+  cutroom:
+    build: .
+    container_name: cutroom
+    restart: unless-stopped
+    ports:
+      - "8780:8780"
+    volumes:
+      - ./media:/media
+      - ./exports:/exports
+      - ./state:/state
+    environment:
+      # Auto-detects GPU when passed in (NVIDIA NVENC) or falls back cleanly to CPU
+      CUTROOM_ENCODER: auto
+      # Optional AI Director keys (leave blank to use offline Smart Director or configure in UI)
+      # GEMINI_API_KEY: ""
+      # OPENROUTER_API_KEY: ""
+      # OPENAI_API_KEY: ""

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.cutroom_state/
+state/
+exports/
+uploads/
+node_modules/
+desktop/dist/
+desktop/node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.env

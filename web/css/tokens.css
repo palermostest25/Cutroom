@@ -1,0 +1,158 @@
+/* Cutroom Design Tokens — Native Pro Studio Dark (Default) & Daylight Studio Paper */
+
+:root {
+  /* Typography */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Instrument Sans", "DM Sans", "Segoe UI", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Instrument Sans", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Calibrated Neutral Obsidian Surfaces (Zero blue/purple cast) */
+  --bg-canvas: #0f1012;
+  --bg-chrome: rgba(22, 23, 27, 0.86);
+  --bg-panel: #15171b;
+  --bg-panel-alt: #191b20;
+  --bg-elevated: #1f2228;
+  --bg-control: #252930;
+  --bg-control-hover: #2d323b;
+  --bg-well: #0c0d0f;
+  --bg-monitor: #090a0c;
+
+  /* Hairlines & Elevation */
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --shadow-popover: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  /* Ink Hierarchy */
+  --text-primary: #f2f1ee;
+  --text-secondary: #a8aab0;
+  --text-muted: #6f737c;
+  --text-on-accent: #ffffff;
+
+  /* Calibrated Studio Accents (Broadcast / Film-Desk — Zero Purple) */
+  --accent: #e0533c;
+  --accent-hover: #ec644e;
+  --accent-soft: rgba(224, 83, 60, 0.16);
+  --accent-border: rgba(224, 83, 60, 0.42);
+
+  --speaker-a: #d98a3c;
+  --speaker-a-soft: rgba(217, 138, 60, 0.16);
+  --speaker-b: #3da58a;
+  --speaker-b-soft: rgba(61, 165, 138, 0.16);
+  --speaker-c: #5b8fd9;
+  --speaker-c-soft: rgba(91, 143, 217, 0.16);
+  --broll: #c2a44c;
+  --broll-soft: rgba(194, 164, 76, 0.16);
+  --audio: #46a87a;
+  --audio-soft: rgba(70, 168, 122, 0.16);
+  --caption: #cfc6b5;
+  --danger: #d94b4b;
+  --success: #3ea875;
+  --warning: #d99b38;
+
+  /* Geometry & Motion */
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --ease-native: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 130ms;
+  --dur-med: 220ms;
+
+  /* Layout Dimensions */
+  --topbar-h: 48px;
+  --left-w: 332px;
+  --right-w: 344px;
+  --timeline-h: 278px;
+}
+
+/* Daylight Studio Paper Theme (inspired by broadcast print & editorial desks) */
+[data-theme="light"] {
+  --bg-canvas: #ece8df;
+  --bg-chrome: rgba(246, 243, 236, 0.88);
+  --bg-panel: #f5f2ea;
+  --bg-panel-alt: #f9f7f1;
+  --bg-elevated: #ffffff;
+  --bg-control: #e8e3d8;
+  --bg-control-hover: #ddd7c9;
+  --bg-well: #e2ddd2;
+  --bg-monitor: #141518;
+
+  --border-hairline: rgba(30, 35, 31, 0.11);
+  --border-subtle: rgba(30, 35, 31, 0.06);
+  --border-strong: rgba(30, 35, 31, 0.2);
+  --shadow-popover: 0 20px 48px rgba(25, 28, 25, 0.18), 0 0 0 1px rgba(30, 35, 31, 0.1);
+  --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+
+  --text-primary: #1c211d;
+  --text-secondary: #535954;
+  --text-muted: #7f857f;
+
+  --accent: #b83b26;
+  --accent-hover: #cf4730;
+  --accent-soft: rgba(184, 59, 38, 0.12);
+  --accent-border: rgba(184, 59, 38, 0.38);
+
+  --speaker-a: #b86c1e;
+  --speaker-b: #247d66;
+  --speaker-c: #3666ad;
+  --broll: #947824;
+  --audio: #2c7c56;
+  --caption: #474137;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.42;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  user-select: none;
+}
+
+input, textarea, select, [contenteditable] {
+  user-select: text;
+  font-family: inherit;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Subtle native scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 132, 140, 0.25);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(128, 132, 140, 0.44);
+}

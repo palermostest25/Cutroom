@@ -1,0 +1,23 @@
+{
+  "name": "cutroom-desktop",
+  "version": "1.0.0",
+  "description": "Cutroom native desktop shell for macOS, Windows, and Linux",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "dev.cutroom.studio",
+    "productName": "Cutroom",
+    "mac": {
+      "category": "public.app-category.video",
+      "darkModeSupport": true
+    }
+  }
+}

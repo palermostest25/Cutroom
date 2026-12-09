@@ -1,0 +1,8 @@
+# Optional AI, transcription, and native desktop extras
+# Install selectively as needed:
+#   pip install google-antigravity   # Antigravity Python SDK integration
+#   pip install faster-whisper       # Local offline word-level transcription
+#   pip install pywebview            # Lightweight native desktop window wrapper
+google-antigravity>=0.1.0
+faster-whisper>=1.1.0
+pywebview>=5.3

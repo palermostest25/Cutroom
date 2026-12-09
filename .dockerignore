@@ -1,0 +1,11 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+state
+exports
+uploads
+desktop/node_modules
+desktop/dist
+.DS_Store

@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cutroom — Script-to-Cut Multicam Studio</title>
+  <meta name="description" content="Cutroom turns raw multi-house cameras, multiple takes, external mics, B-roll, and a script into a synced, edited video you can revise with plain-language notes." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Instrument+Sans:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/layout.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+</head>
+<body>
+  <div class="studio-app" id="studioApp">
+    <!-- Top Native Title / Transport Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/>
+              <line x1="20" y1="4" x2="8.12" y2="15.88"/>
+              <line x1="14.47" y1="14.48" x2="20" y2="20"/>
+              <line x1="8.12" y1="8.12" x2="12" y2="12"/>
+            </svg>
+          </div>
+          <h1 class="brand-title">Cutroom</h1>
+        </div>
+
+        <div class="project-picker">
+          <select id="projectSelect" aria-label="Active project"></select>
+          <button class="btn btn--subtle btn--sm" id="btnNewProject" title="New Project">+</button>
+        </div>
+
+        <button class="btn btn--sm" id="btnLoadDemo" title="Generate a real playable multi-house TRADES project">
+          TRADES Demo
+        </button>
+      </div>
+
+      <div class="topbar-center">
+        <div class="segmented" id="aspectSegmented" role="group" aria-label="Output aspect ratio">
+          <button data-aspect="9:16" class="active">9:16</button>
+          <button data-aspect="16:9">16:9</button>
+          <button data-aspect="4:5">4:5</button>
+          <button data-aspect="1:1">1:1</button>
+        </div>
+
+        <button class="btn btn--primary" id="btnAutoAssemble" title="Sync cameras & mics, match takes to script, and assemble timeline">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Auto-Assemble</span>
+        </button>
+
+        <div class="status-chip" id="gpuChip" title="Hardware video acceleration status">
+          <span class="status-dot" id="gpuDot"></span>
+          <span id="gpuLabel">Detecting GPU…</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="btn btn--icon btn--subtle" id="btnUndo" title="Undo (Cmd/Ctrl+Z)" aria-label="Undo">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button class="btn btn--icon btn--subtle" id="btnRedo" title="Redo (Cmd/Ctrl+Shift+Z)" aria-label="Redo">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+        <button class="btn btn--sm" id="btnHistory" title="Version History">
+          <span id="revLabel">v0</span>
+        </button>
+        <button class="btn btn--icon btn--subtle" id="btnTheme" title="Switch Dark / Daylight Studio" aria-label="Toggle theme">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <button class="btn btn--icon btn--subtle" id="btnSettings" title="AI Providers (Antigravity, Claude, Gemini) & Settings" aria-label="Settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="btn btn--primary" id="btnExport" title="Render MP4 / FCPXML / SRT (Cmd/Ctrl+E)">
+          Export
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 4-Zone Studio Body -->
+    <main class="workspace-body">
+      <div class="upper-deck" id="upperDeck">
+        <!-- LEFT DOCK: Script & Takes / Media Bin / Sync Groups -->
+        <aside class="dock-pane dock-pane--left" aria-label="Script, Media, and Sync">
+          <div class="dock-header">
+            <div class="segmented segmented--full" id="leftTabs" role="tablist">
+              <button data-tab="script" class="active" role="tab">Script</button>
+              <button data-tab="media" role="tab">Media <span id="mediaCountBadge">0</span></button>
+              <button data-tab="sync" role="tab">Sync <span id="syncCountBadge">0</span></button>
+            </div>
+          </div>
+          <div class="dock-scroll" id="leftDockBody"></div>
+        </aside>
+
+        <div class="splitter-v" id="splitLeft" title="Drag to resize left panel"></div>
+
+        <!-- CENTER STAGE: Real-Time Program Monitor -->
+        <section class="monitor-pane" aria-label="Program Monitor">
+          <div class="monitor-stage-wrap">
+            <div class="monitor-header-bar">
+              <div class="monitor-meta-pill" id="monitorClipInfo">PROGRAM · READY</div>
+              <div class="monitor-meta-pill" id="monitorAudioInfo">AUDIO · —</div>
+            </div>
+
+            <div class="monitor-frame" id="monitorFrame" data-aspect="9:16">
+              <div class="monitor-layers" id="monitorLayers" data-layout="single">
+                <div class="monitor-video-slot">
+                  <video id="videoPrimary" class="monitor-video" playsinline preload="auto"></video>
+                </div>
+                <div class="monitor-video-slot monitor-video-slot--secondary">
+                  <video id="videoSecondary" class="monitor-video" playsinline muted preload="auto"></video>
+                </div>
+              </div>
+              <video id="videoBroll" class="monitor-video--broll" playsinline muted preload="auto"></video>
+              <audio id="audioExtMic" preload="auto"></audio>
+              <audio id="audioMusicBed" preload="auto" loop></audio>
+
+              <div class="monitor-caption-layer">
+                <div class="monitor-title-card" id="monitorTitleCard"></div>
+                <div class="monitor-subtitle" id="monitorSubtitle" data-style="editorial"></div>
+              </div>
+
+              <div class="safe-zone-overlay" id="safeZoneOverlay">
+                <div class="safe-zone-box">
+                  <span class="safe-zone-label">Reels / Shorts Safe Zone</span>
+                </div>
+              </div>
+
+              <div class="monitor-empty" id="monitorEmpty">
+                <h2>Drop footage &amp; script. Get a finished cut.</h2>
+                <p>Multi-house shoots, messy takes, synced lav mics, B-roll, and conversational fixes — all in one cutting desk.</p>
+                <div style="display:flex;gap:8px;margin-top:4px;">
+                  <button class="btn btn--primary" id="btnEmptyDemo">Load TRADES Demo</button>
+                  <button class="btn" id="btnEmptyUpload">Add Footage</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="transport-bar">
+            <div class="transport-group">
+              <div class="timecode" id="timecodeReadout">00:00:00:00 <span>/ 00:00:00:00</span></div>
+            </div>
+
+            <div class="transport-group">
+              <button class="btn btn--icon btn--subtle" id="btnStepBack" title="Jump to previous cut (←)" aria-label="Previous cut">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+              </button>
+              <button class="play-btn" id="btnPlayPause" title="Play / Pause (Space)" aria-label="Play or pause">
+                <svg id="iconPlay" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <svg id="iconPause" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              </button>
+              <button class="btn btn--icon btn--subtle" id="btnStepFwd" title="Jump to next cut (→)" aria-label="Next cut">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+              </button>
+            </div>
+
+            <div class="transport-group">
+              <div class="vu-meter" title="Stereo Dialogue & Mix VU Meter">
+                <div class="vu-row"><div class="vu-fill" id="vuL"></div></div>
+                <div class="vu-row"><div class="vu-fill" id="vuR"></div></div>
+              </div>
+              <button class="btn btn--sm btn--subtle" id="btnSafeZone" title="Toggle Reels/Shorts safe zone guide">Safe</button>
+              <button class="btn btn--sm btn--subtle" id="btnBypassLook" title="Hold or toggle raw ungraded preview (A/B)">Raw</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="splitter-v" id="splitRight" title="Drag to resize right panel"></div>
+
+        <!-- RIGHT DOCK: AI Director ("Fix This Bit") & Clip Inspector -->
+        <aside class="dock-pane dock-pane--right" aria-label="AI Director and Clip Inspector">
+          <div class="dock-header">
+            <div class="segmented segmented--full" id="rightTabs" role="tablist">
+              <button data-tab="director" class="active" role="tab">AI Director</button>
+              <button data-tab="inspector" role="tab">Inspector</button>
+            </div>
+          </div>
+          <div id="rightDockBody" style="flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;"></div>
+        </aside>
+      </div>
+
+      <div class="splitter-h" id="splitTimeline" title="Drag to resize timeline"></div>
+
+      <!-- BOTTOM DOCK: Multi-Track NLE Timeline -->
+      <section class="timeline-dock" aria-label="Multi-track Timeline">
+        <div class="timeline-toolbar">
+          <div class="transport-group">
+            <button class="btn btn--sm" id="btnSplitClip" title="Razor split at playhead (S)">Split <span class="kbd">S</span></button>
+            <button class="btn btn--sm" id="btnMarkIn" title="Mark In point for AI fix or loop (I)">In <span class="kbd">I</span></button>
+            <button class="btn btn--sm" id="btnMarkOut" title="Mark Out point for AI fix or loop (O)">Out <span class="kbd">O</span></button>
+            <button class="btn btn--sm btn--subtle" id="btnClearRange" title="Clear In/Out range" style="display:none;">Clear Range</button>
+            <button class="btn btn--sm btn--danger" id="btnDeleteClip" title="Delete selected clip (Backspace/Del)">Delete</button>
+          </div>
+
+          <div class="transport-group">
+            <span style="font-size:11px;color:var(--text-muted);">Pacing</span>
+            <div class="segmented" id="pacingSegmented">
+              <button data-pacing="snappy" class="active">Snappy</button>
+              <button data-pacing="conversational">Natural</button>
+              <button data-pacing="cinematic">Cinematic</button>
+            </div>
+          </div>
+
+          <div class="transport-group">
+            <span style="font-size:11px;color:var(--text-muted);">Zoom</span>
+            <input type="range" id="timelineZoom" class="range-slider" style="width:92px;" min="22" max="150" value="58" aria-label="Timeline zoom" />
+            <button class="btn btn--sm btn--subtle" id="btnShortcuts" title="Keyboard Shortcuts (?)">?</button>
+          </div>
+        </div>
+
+        <div class="timeline-body">
+          <div class="track-headers">
+            <div class="track-head track-head--v3"><span>Captions</span><span class="track-badge">V3</span></div>
+            <div class="track-head track-head--v2"><span>B-Roll</span><span class="track-badge">V2</span></div>
+            <div class="track-head track-head--v1"><span>Main Cut</span><span class="track-badge">V1</span></div>
+            <div class="track-head track-head--a1"><span>Voice / Mic</span><span class="track-badge">A1</span></div>
+            <div class="track-head track-head--a2"><span>Music Bed</span><span class="track-badge">A2</span></div>
+          </div>
+          <div class="timeline-scroll" id="timelineScroll">
+            <div class="timeline-canvas-wrap" id="timelineCanvas">
+              <div class="timeline-ruler" id="timelineRuler"></div>
+              <div class="timeline-range-bar" id="timelineRangeBar" style="display:none;"></div>
+              <div class="timeline-playhead" id="timelinePlayhead" style="left:0px;"></div>
+              <div class="track-lane track-lane--v3" id="laneV3"></div>
+              <div class="track-lane track-lane--v2" id="laneV2"></div>
+              <div class="track-lane track-lane--v1" id="laneV1"></div>
+              <div class="track-lane track-lane--a1" id="laneA1"></div>
+              <div class="track-lane track-lane--a2" id="laneA2"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hidden Upload Input -->
+  <input type="file" id="hiddenFileInput" multiple accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.wav,.mp3,.m4a,.flac,.aac" style="display:none;" />
+
+  <!-- Export Studio Modal -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Export Studio</h2>
+        <button class="btn btn--icon btn--subtle" data-close-modal="exportModal">✕</button>
+      </div>
+      <div class="modal-body" id="exportModalBody"></div>
+      <div class="modal-footer">
+        <span id="exportGpuFooter" class="status-chip"></span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" data-close-modal="exportModal">Close</button>
+          <button class="btn btn--primary" id="btnStartExport">Render Export</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & AI Providers Modal (Antigravity, Claude, Codex, Gemini, OpenRouter, Ollama) -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>AI Director &amp; Studio Settings</h2>
+        <button class="btn btn--icon btn--subtle" data-close-modal="settingsModal">✕</button>
+      </div>
+      <div class="modal-body" id="settingsModalBody"></div>
+      <div class="modal-footer">
+        <span style="font-size:11px;color:var(--text-muted);">Keys stay locally on this machine / container</span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" data-close-modal="settingsModal">Cancel</button>
+          <button class="btn btn--primary" id="btnSaveSettings">Save Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Revision History Modal -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Revision History</h2>
+        <button class="btn btn--icon btn--subtle" data-close-modal="historyModal">✕</button>
+      </div>
+      <div class="modal-body" id="historyModalBody"></div>
+      <div class="modal-footer">
+        <span style="font-size:11px;color:var(--text-muted);">Restore any previous assembly or AI Director cut</span>
+        <button class="btn" data-close-modal="historyModal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Folder / File Browser Modal -->
+  <div class="modal-backdrop" id="fsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Import Local Media (Zero-Copy)</h2>
+        <button class="btn btn--icon btn--subtle" data-close-modal="fsModal">✕</button>
+      </div>
+      <div class="modal-body" id="fsModalBody"></div>
+      <div class="modal-footer">
+        <span id="fsSelectedCount" style="font-size:11px;color:var(--text-muted);">0 files selected</span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" data-close-modal="fsModal">Cancel</button>
+          <button class="btn btn--primary" id="btnImportSelectedFs">Import Selected</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Project Modal -->
+  <div class="modal-backdrop" id="newProjectModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>New Cutroom Project</h2>
+        <button class="btn btn--icon btn--subtle" data-close-modal="newProjectModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-row">
+          <label class="inspector-label" for="newProjName">Project Name</label>
+          <input class="form-input" id="newProjName" placeholder="e.g., Hey, We're TRADES — Launch Reel" />
+        </div>
+        <div class="field-row">
+          <label class="inspector-label" for="newProjAspect">Default Format</label>
+          <select class="form-select" id="newProjAspect">
+            <option value="9:16">9:16 Vertical (Reels / TikTok / Shorts)</option>
+            <option value="16:9">16:9 Landscape (YouTube)</option>
+            <option value="4:5">4:5 Portrait (Instagram Feed)</option>
+            <option value="1:1">1:1 Square</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <label class="inspector-label" for="newProjScript">Paste Script (Optional — can add later)</label>
+          <textarea class="script-editor-area" id="newProjScript" style="min-height:140px;" placeholder="## HOOK&#10;[TEXT: HEY, WE'RE TRADES]&#10;DENBY: Yo! We're TRADES...&#10;CONNOR: And we record from two houses..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span></span>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" data-close-modal="newProjectModal">Cancel</button>
+          <button class="btn btn--primary" id="btnConfirmNewProject">Create Project</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div class="modal-backdrop" id="shortcutsModal">
+    <div class="modal-card" style="width:min(420px, 100%);">
+      <div class="modal-header">
+        <h2>Studio Shortcuts</h2>
+        <button class="btn btn--icon btn--subtle" data-close-modal="shortcutsModal">✕</button>
+      </div>
+      <div class="modal-body" style="gap:8px;">
+        <div class="field-row-inline"><span>Play / Pause</span><span class="kbd">Space</span></div>
+        <div class="field-row-inline"><span>Shuttle Back / Stop / Forward</span><span><span class="kbd">J</span> <span class="kbd">K</span> <span class="kbd">L</span></span></div>
+        <div class="field-row-inline"><span>Previous / Next Cut</span><span><span class="kbd">←</span> <span class="kbd">→</span></span></div>
+        <div class="field-row-inline"><span>Mark In / Out Range (for AI Fix)</span><span><span class="kbd">I</span> <span class="kbd">O</span></span></div>
+        <div class="field-row-inline"><span>Razor Split at Playhead</span><span class="kbd">S</span></div>
+        <div class="field-row-inline"><span>Delete Selected Clip</span><span class="kbd">Del</span></div>
+        <div class="field-row-inline"><span>Undo / Redo Revision</span><span><span class="kbd">⌘Z</span> <span class="kbd">⌘⇧Z</span></span></div>
+        <div class="field-row-inline"><span>Open Export Studio</span><span class="kbd">⌘E</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-rack" id="toastRack" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

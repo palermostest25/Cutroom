@@ -1,0 +1,173 @@
+/* Cutroom 4-Zone Native NLE Studio Shell Layout */
+
+.studio-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  background: var(--bg-canvas);
+}
+
+/* ── Top Native Title / Transport Bar ─────────────────────────────────── */
+.topbar {
+  height: var(--topbar-h);
+  flex: 0 0 var(--topbar-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--bg-chrome);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border-bottom: 1px solid var(--border-hairline);
+  z-index: 30;
+  -webkit-app-region: drag;
+}
+
+/* Extra leading room for macOS Electron traffic-light window buttons */
+body.is-electron.is-mac .topbar {
+  padding-left: 82px;
+}
+
+.topbar-left, .topbar-center, .topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+
+.topbar-center {
+  flex: 0 1 auto;
+}
+
+/* ── Main Workspace (Upper 3-Pane Row + Bottom Multi-Track Timeline) ──── */
+.workspace-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.upper-deck {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: var(--left-w) 4px minmax(360px, 1fr) 4px var(--right-w);
+  min-height: 220px;
+  overflow: hidden;
+}
+
+.dock-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+.dock-pane--left {
+  border-right: 1px solid var(--border-hairline);
+}
+
+.dock-pane--right {
+  border-left: 1px solid var(--border-hairline);
+}
+
+.monitor-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg-canvas);
+  overflow: hidden;
+}
+
+/* Resizable Splitters */
+.splitter-v {
+  cursor: col-resize;
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-native);
+  position: relative;
+  z-index: 10;
+}
+
+.splitter-v:hover, .splitter-v.dragging {
+  background: var(--accent-border);
+}
+
+.splitter-h {
+  height: 5px;
+  flex: 0 0 5px;
+  cursor: row-resize;
+  background: var(--bg-canvas);
+  border-top: 1px solid var(--border-hairline);
+  transition: background var(--dur-fast) var(--ease-native);
+  z-index: 12;
+}
+
+.splitter-h:hover, .splitter-h.dragging {
+  background: var(--accent-border);
+}
+
+/* ── Bottom Multi-Track Timeline Dock ─────────────────────────────────── */
+.timeline-dock {
+  height: var(--timeline-h);
+  flex: 0 0 var(--timeline-h);
+  min-height: 170px;
+  max-height: 58vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  overflow: hidden;
+}
+
+/* Dock Header & Scroll Body */
+.dock-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-panel-alt);
+  flex: 0 0 auto;
+}
+
+.dock-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px;
+  min-height: 0;
+}
+
+/* Responsive Tablet / Narrow Window Fallback */
+@media (max-width: 1120px) {
+  :root {
+    --left-w: 280px;
+    --right-w: 290px;
+    --timeline-h: 240px;
+  }
+}
+
+@media (max-width: 880px) {
+  .upper-deck {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    overflow-y: auto;
+  }
+  .splitter-v {
+    display: none;
+  }
+  .dock-pane--left, .dock-pane--right {
+    border: none;
+    border-bottom: 1px solid var(--border-hairline);
+    max-height: 44vh;
+  }
+  .topbar-center {
+    display: none;
+  }
+}
