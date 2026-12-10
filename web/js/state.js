@@ -23,6 +23,7 @@ export const state = {
   isPlaying: false,
   playbackRate: 1,
   zoomPxPerSec: 58,
+  proxyMode: true,
   safeZone: false,
   bypassLook: false,
 

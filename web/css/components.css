@@ -342,6 +342,20 @@
   transform-origin: center center;
 }
 
+.monitor-deck {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.monitor-deck.active {
+  opacity: 1;
+  z-index: 2;
+}
+
 .monitor-video--broll {
   position: absolute;
   inset: 0;
@@ -1319,10 +1333,12 @@
   position: absolute;
   top: 0;
   bottom: 0;
+  left: 0;
   width: 1.5px;
   background: var(--accent);
   z-index: 20;
   pointer-events: none;
+  will-change: transform;
 }
 
 .timeline-playhead::before {

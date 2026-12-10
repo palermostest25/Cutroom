@@ -109,14 +109,16 @@
             <div class="monitor-frame" id="monitorFrame" data-aspect="9:16">
               <div class="monitor-layers" id="monitorLayers" data-layout="single">
                 <div class="monitor-video-slot">
-                  <video id="videoPrimary" class="monitor-video" playsinline preload="auto"></video>
+                  <video id="videoPrimaryA" class="monitor-video monitor-deck active" playsinline preload="auto"></video>
+                  <video id="videoPrimaryB" class="monitor-video monitor-deck" playsinline preload="auto"></video>
                 </div>
                 <div class="monitor-video-slot monitor-video-slot--secondary">
                   <video id="videoSecondary" class="monitor-video" playsinline muted preload="auto"></video>
                 </div>
               </div>
               <video id="videoBroll" class="monitor-video--broll" playsinline muted preload="auto"></video>
-              <audio id="audioExtMic" preload="auto"></audio>
+              <audio id="audioExtMicA" preload="auto"></audio>
+              <audio id="audioExtMicB" preload="auto"></audio>
               <audio id="audioMusicBed" preload="auto" loop></audio>
 
               <div class="monitor-caption-layer">
@@ -164,6 +166,7 @@
                 <div class="vu-row"><div class="vu-fill" id="vuL"></div></div>
                 <div class="vu-row"><div class="vu-fill" id="vuR"></div></div>
               </div>
+              <button class="btn btn--sm btn--primary" id="btnProxyMode" title="Fast 720p short-GOP editing proxy (exports always use full-res originals)">Proxy</button>
               <button class="btn btn--sm btn--subtle" id="btnSafeZone" title="Toggle Reels/Shorts safe zone guide">Safe</button>
               <button class="btn btn--sm btn--subtle" id="btnBypassLook" title="Hold or toggle raw ungraded preview (A/B)">Raw</button>
             </div>

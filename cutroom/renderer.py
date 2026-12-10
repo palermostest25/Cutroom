@@ -341,17 +341,23 @@ def _render_single_segment(
             a_filters.append(f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=11")
         if abs(clip.gain_db) > 0.05:
             a_filters.append(f"volume={clip.gain_db:.1f}dB")
-        # Gentle 15ms de-click fades at clip boundaries
+        # Gentle 15ms de-click fades at clip boundaries + zero-based monotonic audio PTS
         fade_out_st = max(0.0, dur - 0.02)
-        a_filters.append(f"afade=t=in:st=0:d=0.015,afade=t=out:st={fade_out_st:.3f}:d=0.015")
+        a_filters.append(
+            f"afade=t=in:st=0:d=0.015,afade=t=out:st={fade_out_st:.3f}:d=0.015,"
+            f"atrim=0:{dur:.3f},asetpts=PTS-STARTPTS"
+        )
         a_fc = f"{audio_input}{','.join(a_filters)}[aout]"
     else:
-        a_fc = f"anullsrc=r=48000:cl=stereo,atrim=0:{dur:.3f}[aout]"
+        a_fc = f"anullsrc=r=48000:cl=stereo,atrim=0:{dur:.3f},asetpts=PTS-STARTPTS[aout]"
+
+    # Ensure monotonic zero-based video timestamps so concat never drops/stutters frames at cuts
+    v_fc = v_fc.replace("[vout]", ",setpts=PTS-STARTPTS[vout]")
 
     # Use verified GPU hardware encoder for fast intermediate renders (Apple VideoToolbox / NVIDIA T1000 NVENC)
     seg_enc, seg_flags, hw_dec = encoder_args_for(codec="h264", quality="high")
     if seg_enc == "libx264":
-        seg_flags = ["-preset", "ultrafast", "-crf", "17", "-pix_fmt", "yuv420p"]
+        seg_flags = ["-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p"]
 
     def _build_cmd(use_hw: bool) -> list[str]:
         base: list[str] = ["ffmpeg", "-v", "error", "-nostdin", "-y"]
@@ -368,7 +374,8 @@ def _render_single_segment(
             a_start = max(0.0, clip.source_start + clip.audio_offset_sec)
             base += ["-ss", f"{a_start:.3f}", "-t", f"{dur:.3f}", "-i", ext_audio.path]
         v_enc = seg_enc if use_hw else "libx264"
-        v_fl = seg_flags if use_hw else ["-preset", "ultrafast", "-crf", "17", "-pix_fmt", "yuv420p"]
+        v_fl = seg_flags if use_hw else ["-preset", "ultrafast", "-crf", "16", "-pix_fmt", "yuv420p"]
+        # Uncompressed PCM audio in .mkv avoids AAC 21ms encoder priming gaps at every cut!
         base += [
             "-filter_complex",
             f"{v_fc};{a_fc}",
@@ -376,15 +383,21 @@ def _render_single_segment(
             "[vout]",
             "-map",
             "[aout]",
+            "-r",
+            str(fps),
+            "-fps_mode",
+            "cfr",
             "-t",
             f"{dur:.3f}",
             "-c:v",
             v_enc,
             *v_fl,
             "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
+            "pcm_s16le",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
             str(out_path),
         ]
         return base
@@ -436,7 +449,7 @@ def render_project(
             # 1. Render each V1 segment with exact framing, split-screen, look, external mic, loudnorm
             for idx, clip in enumerate(v1_clips):
                 progress(min(92.0, (step_done / max(total_steps, 1)) * 90.0), f"Rendering {ratio} · Clip {idx + 1}/{len(v1_clips)}")
-                seg_out = tmp / f"seg_{idx:03d}.mp4"
+                seg_out = tmp / f"seg_{idx:03d}.mkv"
                 _render_single_segment(
                     clip,
                     by_id,
@@ -450,11 +463,11 @@ def render_project(
                 seg_paths.append(seg_out)
                 step_done += 1
 
-            # 2. Concatenate all V1 segments into master intermediate
+            # 2. Concatenate all V1 segments into seamless PCM+H264 master intermediate
             progress(min(94.0, (step_done / max(total_steps, 1)) * 90.0), f"Assembling {ratio} timeline…")
             concat_txt = tmp / "concat.txt"
             concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_paths), encoding="utf-8")
-            base_merged = tmp / "base_merged.mp4"
+            base_merged = tmp / "base_merged.mkv"
             p_cat = subprocess.run(
                 ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-c", "copy", str(base_merged)],
                 stdout=subprocess.PIPE,

@@ -93,6 +93,13 @@ def test_full_demo_sync_match_assemble_director_and_ffmpeg_render(tmp_path: Path
     assert Path(mp4["path"]).exists()
     assert Path(mp4["path"]).stat().st_size > 20_000
 
+    # 6. Verify short-GOP editing proxy builds cleanly for smooth preview scrubbing
+    from cutroom.proxy import generate_proxy
+
+    first_video = next(a for a in proj.assets if a.has_video)
+    proxy_file = generate_proxy(Path(first_video.path), storage.cache_dir, first_video.sha256)
+    assert proxy_file is not None and proxy_file.exists() and proxy_file.stat().st_size > 5_000
+
 
 def test_fastapi_endpoints(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(server, "storage", StudioStorage(state_dir=tmp_path / "st", exports_dir=tmp_path / "ex"))

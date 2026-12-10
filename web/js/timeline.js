@@ -46,7 +46,7 @@ function buildWaveBars(waveform, startRatio, endRatio, count = 42) {
 
 export function updatePlayheadVisual() {
   const x = Math.max(0, state.playhead * pxPerSec());
-  playheadEl.style.left = `${x}px`;
+  playheadEl.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
 
   if (state.inSec != null && state.outSec != null && state.outSec > state.inSec) {
     rangeBarEl.style.display = "block";

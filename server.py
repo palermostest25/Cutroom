@@ -43,6 +43,7 @@ from cutroom.models import (
     new_id,
 )
 from cutroom.probe import AUDIO_EXTS, VIDEO_EXTS, probe_asset
+from cutroom.proxy import has_proxy, proxy_path_for, schedule_proxy_for_asset
 from cutroom.renderer import detect_video_encoder, render_project
 from cutroom.script_parser import parse_script
 from cutroom.storage import StudioStorage
@@ -319,7 +320,7 @@ def _range_file_response(file_path: Path, request: Request) -> Response:
 
     start_s, end_s = m.group(1), m.group(2)
     start = int(start_s) if start_s else 0
-    end = int(end_s) if end_s else min(file_size - 1, start + 2 * 1024 * 1024 - 1)
+    end = int(end_s) if end_s else min(file_size - 1, start + 8 * 1024 * 1024 - 1)
     if start >= file_size:
         raise HTTPException(status_code=416, detail="Range not satisfiable")
     end = min(end, file_size - 1)
@@ -330,7 +331,7 @@ def _range_file_response(file_path: Path, request: Request) -> Response:
             fh.seek(start)
             remaining = length
             while remaining > 0:
-                chunk = fh.read(min(65536, remaining))
+                chunk = fh.read(min(262144, remaining))
                 if not chunk:
                     break
                 remaining -= len(chunk)
@@ -460,12 +461,16 @@ def create_project(body: CreateProjectBody) -> dict[str, Any]:
 def load_trades_demo() -> dict[str, Any]:
     """Create a fresh playable 'Hey, We're TRADES' project with real FFmpeg multi-house media."""
     proj = create_trades_demo_project(storage)
+    for asset in proj.assets:
+        schedule_proxy_for_asset(asset, storage.cache_dir)
     return {"project": proj.model_dump(mode="json")}
 
 
 @app.get("/api/projects/{project_id}")
 def get_project(project_id: str) -> dict[str, Any]:
     proj = _require_project(project_id)
+    for asset in proj.assets:
+        schedule_proxy_for_asset(asset, storage.cache_dir)
     return {"project": proj.model_dump(mode="json")}
 
 
@@ -520,6 +525,7 @@ async def upload_media(
             raise HTTPException(status_code=400, detail=f"Could not analyze {safe_name}: {exc}") from exc
 
         proj.assets.append(asset)
+        schedule_proxy_for_asset(asset, storage.cache_dir)
         added.append(asset.model_dump(mode="json"))
 
     storage.save_project(proj)
@@ -559,6 +565,7 @@ def import_local_media(project_id: str, body: ImportLocalBody) -> dict[str, Any]
             continue
         asset = probe_asset(fp, storage.cache_dir, overrides=overrides)
         proj.assets.append(asset)
+        schedule_proxy_for_asset(asset, storage.cache_dir)
         existing_paths.add(str(fp))
         added.append(asset.model_dump(mode="json"))
 
@@ -591,12 +598,22 @@ def delete_media_asset(project_id: str, asset_id: str) -> dict[str, Any]:
 
 
 @app.get("/api/media/{project_id}/{asset_id}")
-def stream_media(project_id: str, asset_id: str, request: Request) -> Response:
+def stream_media(project_id: str, asset_id: str, request: Request, proxy: int = 1) -> Response:
     proj = _require_project(project_id)
     asset = next((a for a in proj.assets if a.id == asset_id), None)
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
-    return _range_file_response(Path(asset.path), request)
+    target = Path(asset.path)
+    using_proxy = False
+    if proxy and asset.has_video and asset.sha256:
+        if has_proxy(storage.cache_dir, asset.sha256):
+            target = proxy_path_for(storage.cache_dir, asset.sha256)
+            using_proxy = True
+        else:
+            schedule_proxy_for_asset(asset, storage.cache_dir)
+    resp = _range_file_response(target, request)
+    resp.headers["X-Cutroom-Proxy"] = "1" if using_proxy else "0"
+    return resp
 
 
 @app.get("/api/cache/{filename}")

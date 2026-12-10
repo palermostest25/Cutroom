@@ -92,5 +92,6 @@ export const api = {
   getExportStatus: (projectId, exportId) =>
     req(`/api/projects/${projectId}/exports/${exportId}`),
 
-  mediaUrl: (projectId, assetId) => `/api/media/${projectId}/${assetId}`,
+  mediaUrl: (projectId, assetId, useProxy = true) =>
+    `/api/media/${projectId}/${assetId}${useProxy ? "?proxy=1" : "?proxy=0"}`,
 };

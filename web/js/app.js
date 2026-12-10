@@ -303,6 +303,14 @@ function bindEvents() {
   document.getElementById("btnStepBack")?.addEventListener("click", () => player.jumpCut(-1));
   document.getElementById("btnStepFwd")?.addEventListener("click", () => player.jumpCut(1));
 
+  document.getElementById("btnProxyMode")?.addEventListener("click", (e) => {
+    state.proxyMode = !state.proxyMode;
+    e.currentTarget.textContent = state.proxyMode ? "Proxy" : "Orig";
+    e.currentTarget.classList.toggle("btn--primary", state.proxyMode);
+    e.currentTarget.classList.toggle("btn--subtle", !state.proxyMode);
+    player.reloadMediaSources();
+    showToast(state.proxyMode ? "Switched preview to fast short-GOP Proxy" : "Switched preview to full-res Original");
+  });
   document.getElementById("btnSafeZone")?.addEventListener("click", (e) => {
     state.safeZone = !state.safeZone;
     document.getElementById("safeZoneOverlay").classList.toggle("visible", state.safeZone);
